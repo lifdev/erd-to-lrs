@@ -63,6 +63,7 @@
 @endsection
 
 @section('script')
+@include('partials.diagram-layout')
 @verbatim
 <script>
     // Skema dibagi dengan halaman LRS; posisi ERD disimpan terpisah.
@@ -128,13 +129,15 @@ rel kategori.id 1:0M produk.kategori_id memiliki`;
                 name: m[1],
                 cols: []
             };
-            else if (m = l.match(/^rel\s+(\S+)\.\S+\s+(1M|0M|01|1|M):(1M|0M|01|1|M)\s+(\S+)\.\S+(?:\s+(.+))?$/i))
+            else if (m = l.match(/^rel\s+(\S+)\.(\S+)\s+(1M|0M|01|1|M):(1M|0M|01|1|M)\s+(\S+)\.(\S+)(?:\s+(.+))?$/i))
                 rels.push({
                     a: m[1],
-                    s: m[2],
-                    e: m[3],
-                    b: m[4],
-                    name: m[5] || 'memiliki'
+                    ac: m[2],
+                    s: m[3].toUpperCase(),
+                    e: m[4].toUpperCase(),
+                    b: m[5],
+                    bc: m[6],
+                    name: m[7] || 'memiliki'
                 });
             else if (cur && !/^rel\s/i.test(l)) {
                 const p = l.split(/\s+/),
@@ -147,12 +150,12 @@ rel kategori.id 1:0M produk.kategori_id memiliki`;
             if (!ok) bad = bad || 'Relasi menunjuk tabel yang tidak ada';
             return ok
         });
+        window.ERD2LRSLayout.assignRelationKeys(rels);
         $('err').textContent = bad;
     }
 
     // Tiga entitas pertama disusun zigzag, selebihnya dalam grid.
     function layout() {
-        ctx.font = 'bold 24px Arial';
         const SLOT = [
             [20, 207],
             [381, 31],
@@ -160,26 +163,32 @@ rel kategori.id 1:0M produk.kategori_id memiliki`;
         ];
         boxes = {};
         Object.values(tables).forEach((t, i) => {
+            const m = window.ERD2LRSLayout.measureEntityBox(t, ctx, { EH, LH });
             const [x, y] = SLOT[i] || [20 + (i % 3) * 420, 1100 + Math.floor((i - 3) / 3) * 520];
             pos[t.name] ||= {
                 x,
                 y
             };
+            ctx.font = '22px Arial';
+            const attrW = Math.max(0, ...t.cols.map(c => ctx.measureText(c).width + 16));
             boxes[t.name] = {
                 ...pos[t.name],
-                w: Math.max(232, ctx.measureText(t.name).width + 40, (pos['@n']?.[t.name] || 0) * 180),
-                h: EH
+                w: m.rectW,
+                h: EH,
+                fullW: m.fullW,
+                fullH: m.fullH,
+                attrW
             };
         });
     }
 
     function diamond(r) {
-        const key = 'rel:' + r.a + ':' + r.b + ':' + r.name,
+        const key = r.key,
             A = boxes[r.a],
             B = boxes[r.b];
         const overlap = A.x < B.x + B.w && B.x < A.x + A.w;
         pos[key] ||= r.a === r.b ? {
-            x: A.x + A.w + 140,
+            x: A.x + A.fullW + 140,
             y: A.y + 40
         } : overlap ? {
             x: B.x + B.w / 2,
@@ -194,152 +203,25 @@ rel kategori.id 1:0M produk.kategori_id memiliki`;
         };
     }
 
-    // Urutkan tabel yang berelasi agar berdekatan.
-    function related() {
-        const names = Object.keys(tables),
-            next = n => rels.flatMap(r => r.a === n ? [r.b] : r.b === n ? [r.a] : []);
-        const seen = new Set(),
-            out = [];
-        [...names].sort((a, b) => next(b).length - next(a).length).forEach(start => {
-            const queue = [start];
-            while (queue.length) {
-                const n = queue.shift();
-                if (seen.has(n)) continue;
-                seen.add(n);
-                out.push(n);
-                queue.push(...next(n))
-            }
-        });
-        return out;
-    }
-
-    const child = r => {
-        const many = c => c.endsWith('M');
-        if (many(r.s) !== many(r.e)) return many(r.s) ? r.a : r.b;
-        return tables[r.a].cols.includes(r.ac + ' (FK)') ? r.a : r.b;
-    };
-    const relKey = r => 'rel:' + r.a + ':' + r.b + ':' + r.name;
-
     function tidy() {
-        const names = related();
-        if (!names.length) return;
-        const cols = Math.ceil(Math.sqrt(names.length * 1.6)),
-            owned = {},
-            keys = new Set();
-        const list = rels.filter(r => !keys.has(relKey(r)) && keys.add(relKey(r)));
-        list.forEach(r => (owned[child(r)] ||= []).push(r));
-        pos = {
-            '@n': {},
-            '@lane': {}
-        };
-        const size = names.map(n => {
-            const count = owned[n]?.length || 0;
-            pos['@n'][n] = count;
-            ctx.font = 'bold 24px Arial';
-            const title = ctx.measureText(n).width + 40;
-            ctx.font = '22px Arial';
-            const attr = Math.max(0, ...tables[n].cols.map(c => ctx.measureText(c).width + 12));
-            const ew = Math.max(232, title, count * 180);
-            return {
-                w: Math.max(ew, attr),
-                h: 230 + EH + 44 + tables[n].cols.length * LH + 30
-            };
-        });
-        const colW = [],
-            rowH = [];
-        size.forEach((s, i) => {
-            const c = i % cols,
-                r = i / cols | 0;
-            colW[c] = Math.max(colW[c] || 0, s.w);
-            rowH[r] = Math.max(rowH[r] || 0, s.h)
-        });
-        const cell = {};
-        names.forEach((n, i) => {
-            const c = i % cols,
-                r = i / cols | 0;
-            const x = colW.slice(0, c).reduce((a, v) => a + v + 120, 0),
-                top = rowH.slice(0, r).reduce((a, v) => a + v, 0);
-            cell[n] = {
-                top,
-                right: x + colW[c]
-            };
-            pos[n] = {
-                x,
-                y: top + 230
-            };
-        });
-        names.forEach(n => (owned[n] || []).forEach((r, k) => pos[relKey(r)] = {
-            x: pos[n].x + 90 + k * 180,
-            y: pos[n].y - 100
-        }));
-        list.forEach((r, i) => {
-            const ch = child(r),
-                pa = ch === r.a ? r.b : r.a;
-            pos['@lane'][relKey(r)] = {
-                gx: cell[pa].right + 20 + (i % 8) * 11,
-                ly: cell[ch].top + 6 + (i % 7) * 8,
-                at: JSON.stringify([pos[pa], pos[ch], pos[relKey(r)]])
-            };
-        });
+        parse();
+        if (!Object.keys(tables).length) return;
+        pos = window.ERD2LRSLayout.layoutERDLike(tables, rels, ctx, { mode: 'erd', EH, DW, DH, LH });
         update();
         fit();
     }
 
-    // Pakai garis biasa bila salah satu ujung sudah digeser.
-    function routed(r, d) {
-        const lane = pos['@lane']?.[d.key];
-        if (!lane) return null;
-        const ch = child(r),
-            first = ch === r.a,
-            pa = first ? r.b : r.a;
-        if (lane.at !== JSON.stringify([pos[pa], pos[ch], pos[d.key]])) return null;
-        const A = boxes[pa],
-            B = boxes[ch],
-            ax = A.x + A.w,
-            ay = A.y + EH / 2;
-        const text = (x, y, card) => `<text x="${x}" y="${y}" text-anchor="middle" font-weight="bold">${card.endsWith('M')?'M':'1'}</text>`;
-        return `<path d="M${ax},${ay}H${lane.gx}V${lane.ly}H${d.x}V${d.y-DH/2}M${d.x},${d.y+DH/2}V${B.y}"/>` +
-            text(ax + 18, ay - 12, first ? r.e : r.s) + text(d.x + 22, B.y - 14, first ? r.s : r.e);
-    }
-
-    function link(d, R, card) {
-        const label = card.endsWith('M') ? 'M' : '1';
-        let path, tx, ty;
-        if (d.x >= R.x && d.x <= R.x + R.w) {
-            const up = R.y + R.h < d.y,
-                ey = up ? R.y + R.h : R.y;
-            path = `M${d.x},${d.y+(up?-1:1)*DH/2}V${ey}`;
-            tx = d.x + 24;
-            ty = ey + (up ? 30 : -14);
-        } else {
-            const right = R.x > d.x,
-                sx = d.x + (right ? 1 : -1) * DW / 2,
-                cy = R.y + R.h / 2;
-            if (Math.abs(d.y - cy) <= R.h / 2) {
-                const ex = right ? R.x : R.x + R.w;
-                path = `M${sx},${d.y}H${ex}`;
-                tx = ex + (right ? -28 : 28);
-                ty = d.y - 14;
-            } else {
-                // Masuk dari bawah dilewatkan di kanan agar tidak menimpa atribut.
-                const below = d.y > cy,
-                    x = below ? R.x + R.w - 32 : R.x + R.w / 2,
-                    ey = below ? R.y + R.h : R.y;
-                path = `M${sx},${d.y}H${x}V${ey}`;
-                tx = x + 24;
-                ty = ey + (below ? 30 : -14);
-            }
-        }
-        return `<path d="${path}"/><text x="${tx}" y="${ty}" text-anchor="middle" font-weight="bold">${label}</text>`;
-    }
-
     function draw() {
         layout();
+        const diamonds = rels.map(diamond);
+        const routes = window.ERD2LRSLayout.routeERDLike(tables, rels, boxes, diamonds, { EH, DW, DH, LH });
         let lines = '',
             shapes = '';
-        rels.forEach(r => {
-            const d = diamond(r);
-            lines += routed(r, d) || link(d, boxes[r.a], r.s) + link(d, boxes[r.b], r.e);
+        rels.forEach((r, i) => {
+            const d = diamonds[i];
+            routes[i].forEach(h => {
+                lines += `<path d="${h.d}"/><text x="${h.label.x}" y="${h.label.y}" text-anchor="middle" font-weight="bold" font-size="${h.label.fontSize}">${h.label.text}</text>`;
+            });
             shapes += `<g class="t" data-n="${esc(d.key)}"><path class="d" d="M${d.x-DW/2},${d.y}L${d.x},${d.y-DH/2}L${d.x+DW/2},${d.y}L${d.x},${d.y+DH/2}Z"/><text x="${d.x}" y="${d.y+6}" text-anchor="middle" font-weight="bold">${esc(r.name)}</text></g>`;
         });
         Object.values(tables).forEach(t => {

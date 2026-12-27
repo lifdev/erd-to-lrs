@@ -89,6 +89,7 @@
 @endsection
 
 @section('script')
+@include('partials.diagram-layout')
 @verbatim
 <script>
     const SAMPLE = `table kategori
@@ -198,64 +199,6 @@ rel kategori.id 1:0M produk.kategori_id`;
 
     const rowY = (name, col) => pos[name].y + HEAD + ROW * tables[name].cols.findIndex(c => c.n === col) + ROW / 2;
 
-    // Tabel yang sejajar dihubungkan lewat sisi kiri agar garis tidak memotong badan tabel.
-    function route(r, i) {
-        const A = pos[r.a],
-            B = pos[r.b],
-            aw = tables[r.a].w,
-            bw = tables[r.b].w,
-            y1 = rowY(r.a, r.ac),
-            y2 = rowY(r.b, r.bc);
-        let x1, x2, mx, d1, d2;
-        if (B.x > A.x + aw + 100) {
-            x1 = A.x + aw;
-            x2 = B.x;
-            d1 = 1;
-            d2 = -1;
-            mx = (x1 + x2) / 2
-        } else if (A.x > B.x + bw + 100) {
-            x1 = A.x;
-            x2 = B.x + bw;
-            d1 = -1;
-            d2 = 1;
-            mx = (x1 + x2) / 2
-        } else {
-            x1 = A.x;
-            x2 = B.x;
-            d1 = d2 = -1;
-            mx = Math.min(x1, x2) - 56 - (i % 4) * 10
-        }
-        return {
-            p: [
-                [x1, y1],
-                [mx, y1],
-                [mx, y2],
-                [x2, y2]
-            ],
-            d1,
-            d2
-        };
-    }
-
-    // Tambah lengkungan kecil saat garis vertikal memotong relasi lain.
-    function path(rt, all) {
-        const [a, b, c, d] = rt.p, dir = Math.sign(c[1] - b[1]);
-        const hops = [];
-        all.forEach(o => {
-            if (o === rt) return;
-            [
-                [o.p[0], o.p[1]],
-                [o.p[2], o.p[3]]
-            ].forEach(([p, q]) => {
-                if (b[0] > Math.min(p[0], q[0]) + 8 && b[0] < Math.max(p[0], q[0]) - 8 && p[1] > Math.min(b[1], c[1]) + 8 && p[1] < Math.max(b[1], c[1]) - 8) hops.push(p[1]);
-            });
-        });
-        hops.sort((m, n) => (m - n) * dir);
-        let s = `M${a}L${b}`;
-        hops.forEach(y => s += `L${b[0]},${y-7*dir}A7,7 0 0 ${dir>0?1:0} ${b[0]},${y+7*dir}`);
-        return s + `L${c}L${d}`;
-    }
-
     function mark([x, y], d, type) {
         const bar = n => `<line x1="${x+d*n}" y1="${y-11}" x2="${x+d*n}" y2="${y+11}"/>`;
         const ring = n => `<circle cx="${x+d*n}" cy="${y}" r="9"/>`;
@@ -269,11 +212,12 @@ rel kategori.id 1:0M produk.kategori_id`;
         } [type];
     }
 
-    const tag = ([x, y], d, type) => `<text x="${x+d*30}" y="${y-16}" text-anchor="middle" font-weight="bold">${type.endsWith('M')?'M':'1'}</text>`;
+    const renderTag = l => `<text x="${l.x}" y="${l.y}" text-anchor="middle" font-weight="bold" font-size="${l.fontSize}">${l.text}</text>`;
 
     function draw() {
-        const all = rels.map(route);
-        let h = all.map((rt, i) => `<path d="${path(rt,all)}"/>` + mark(rt.p[0], rt.d1, rels[i].s) + mark(rt.p[3], rt.d2, rels[i].e) + ($('lbl').checked ? tag(rt.p[0], rt.d1, rels[i].s) + tag(rt.p[3], rt.d2, rels[i].e) : '')).join('');
+        const showLbl = $('lbl').checked;
+        const all = window.ERD2LRSLayout.routeLRS(tables, rels, pos, { HEAD, ROW });
+        let h = all.map((rt, i) => `<path d="${rt.d}"/>` + mark(rt.p1, rt.d1, rels[i].s) + mark(rt.p2, rt.d2, rels[i].e) + (showLbl ? renderTag(rt.l1) + renderTag(rt.l2) : '')).join('');
         Object.values(tables).forEach(t => {
             const {
                 x,
@@ -297,41 +241,11 @@ rel kategori.id 1:0M produk.kategori_id`;
         $('zpct').textContent = Math.round(view.k * 100) + '%';
     }
 
-    function related() {
-        const names = Object.keys(tables),
-            next = n => rels.flatMap(r => r.a === n ? [r.b] : r.b === n ? [r.a] : []);
-        const seen = new Set(),
-            out = [];
-        [...names].sort((a, b) => next(b).length - next(a).length).forEach(start => {
-            const queue = [start];
-            while (queue.length) {
-                const n = queue.shift();
-                if (seen.has(n)) continue;
-                seen.add(n);
-                out.push(n);
-                queue.push(...next(n))
-            }
-        });
-        return out;
-    }
-
     function tidy() {
-        const names = related();
-        if (!names.length) return;
-        const cols = Math.ceil(Math.sqrt(names.length * 1.6)),
-            colW = [],
-            rowH = [];
-        names.forEach((n, i) => {
-            const c = i % cols,
-                r = i / cols | 0;
-            colW[c] = Math.max(colW[c] || 0, tables[n].w);
-            rowH[r] = Math.max(rowH[r] || 0, tables[n].h)
-        });
-        pos = {};
-        names.forEach((n, i) => pos[n] = {
-            x: colW.slice(0, i % cols).reduce((a, v) => a + v + 200, 0),
-            y: rowH.slice(0, i / cols | 0).reduce((a, v) => a + v + 90, 0)
-        });
+        parse();
+        layout();
+        if (!Object.keys(tables).length) return;
+        pos = window.ERD2LRSLayout.layoutLRS(tables, rels);
         update();
         fit();
     }
@@ -594,7 +508,7 @@ rel kategori.id 1:0M produk.kategori_id`;
             h = b.height + pad * 2;
         if (!b.width) throw new Error('Tambahkan tabel dulu sebelum ekspor PNG');
         const k = Math.min(2, 8000 / w, 8000 / h, Math.sqrt(16e6 / (w * h)));
-        const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${w*k}" height="${h*k}" viewBox="${b.x-pad} ${b.y-pad} ${w} ${h}" font-family="Arial,Helvetica,sans-serif" font-size="16"><style>line,path,rect,circle{stroke:#0f172a;stroke-width:1.5;fill:none}rect,circle{fill:#fff}text{fill:#0f172a}.key-label{fill:#1d4ed8;font-weight:bold}</style>${g.innerHTML}</svg>`;
+        const svgText = `<svg xmlns="http://www.w3.org/2000/svg" width="${w*k}" height="${h*k}" viewBox="${b.x-pad} ${b.y-pad} ${w} ${h}" font-family="Arial,Helvetica,sans-serif" font-size="16"><style>line,path,rect,circle{stroke:#0f172a;stroke-width:1.5;fill:none}rect,circle{fill:#fff}text{fill:#0f172a}.key-label{fill:#0f172a;font-weight:bold}</style>${g.innerHTML}</svg>`;
         const img = new Image();
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
         await img.decode();
@@ -753,18 +667,7 @@ rel kategori.id 1:0M produk.kategori_id`;
         pos = {};
         parse();
         layout();
-        const list = Object.values(tables),
-            cols = Math.ceil(Math.sqrt(list.length)),
-            wide = Math.max(...list.map(t => t.w)) + 180,
-            tall = Array(cols).fill(20);
-        list.forEach(t => {
-            const i = tall.indexOf(Math.min(...tall));
-            pos[t.name] = {
-                x: 20 + i * wide,
-                y: tall[i]
-            };
-            tall[i] += t.h + 60
-        });
+        pos = window.ERD2LRSLayout.layoutLRS(tables, rels);
         update();
         fit();
     }

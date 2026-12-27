@@ -766,10 +766,14 @@
 
         .stage svg .box {
             fill: none;
-            stroke: var(--accent);
+            stroke: #64748b;
             stroke-width: 1.75;
             stroke-dasharray: 8 6;
             pointer-events: none;
+        }
+
+        :root[data-theme="dark"] .stage svg .box {
+            stroke: #94a3b8;
         }
 
         .stage svg .t {
@@ -777,7 +781,7 @@
         }
 
         .stage svg .key-label {
-            fill: var(--accent);
+            fill: var(--ink);
             font-weight: 700;
         }
 
