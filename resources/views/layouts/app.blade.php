@@ -574,13 +574,14 @@
         .panel-section {
             display: flex;
             flex-direction: column;
+            flex-shrink: 0;
             gap: 10px;
             padding: 16px;
             border-bottom: 1px solid var(--border-subtle);
         }
 
         .panel-section.grow {
-            flex: 1;
+            flex: 1 0 auto;
             min-height: 280px;
         }
 
@@ -939,7 +940,7 @@
             grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
             gap: 48px;
             align-items: center;
-            padding: 64px 0;
+            padding-block: 64px;
         }
 
         .hero-copy h1 {
@@ -1243,7 +1244,7 @@
             .hero-grid {
                 grid-template-columns: 1fr;
                 gap: 32px;
-                padding: 48px 0;
+                padding-block: 48px;
             }
 
             .stages-list {
@@ -1362,7 +1363,7 @@
             }
 
             .hero-grid {
-                padding: 36px 0;
+                padding-block: 48px;
             }
 
             .home-section {
