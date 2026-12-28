@@ -95,14 +95,14 @@
                     </div>
                     <svg class="stage-thumb" viewBox="0 0 240 72" width="240" height="72" aria-hidden="true">
                         <rect x="8" y="20" width="60" height="32" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />
-                        <rect x="84" y="8" width="148" height="56" rx="2" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-dasharray="6 4" />
+                        <rect x="84" y="8" width="148" height="56" rx="2" fill="none" stroke="var(--box-stroke)" stroke-width="1.6" stroke-dasharray="6 4" />
                         <line x1="68" y1="36" x2="92" y2="36" stroke="var(--ink)" stroke-width="1.5" />
                         <path d="M120 14 L148 36 L120 58 L92 36 Z" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />
                         <line x1="148" y1="36" x2="164" y2="36" stroke="var(--ink)" stroke-width="1.5" />
                         <rect x="164" y="20" width="60" height="32" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />
                     </svg>
                     <h3>Transformasi ERD ke LRS</h3>
-                    <p>Kotak putus-putus biru menandai entitas dan relasi yang melebur menjadi satu tabel LRS berdasarkan aturan 1:M, 1:1, dan M:M.</p>
+                    <p>Kotak putus-putus abu-abu menandai entitas dan relasi yang melebur menjadi satu tabel LRS berdasarkan aturan 1:M, 1:1, dan M:M.</p>
                     <span class="stage-cta">Buka Transformasi</span>
                 </a>
 
@@ -115,13 +115,13 @@
                         <rect x="12" y="14" width="76" height="44" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />
                         <line x1="12" y1="29" x2="88" y2="29" stroke="var(--ink)" stroke-width="1.5" />
                         <line x1="34" y1="29" x2="34" y2="58" stroke="var(--ink)" stroke-width="1.2" />
-                        <text x="23" y="45" text-anchor="middle" fill="var(--accent)" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="500">PK</text>
+                        <text x="23" y="45" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="500">PK</text>
                         <line x1="88" y1="42" x2="152" y2="42" stroke="var(--ink)" stroke-width="1.5" />
                         <path d="M152 35 L140 42 L152 49" fill="none" stroke="var(--ink)" stroke-width="1.5" />
                         <rect x="152" y="14" width="76" height="44" fill="var(--surface)" stroke="var(--ink)" stroke-width="1.5" />
                         <line x1="152" y1="29" x2="228" y2="29" stroke="var(--ink)" stroke-width="1.5" />
                         <line x1="174" y1="29" x2="174" y2="58" stroke="var(--ink)" stroke-width="1.2" />
-                        <text x="163" y="45" text-anchor="middle" fill="var(--accent)" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="500">FK</text>
+                        <text x="163" y="45" text-anchor="middle" fill="var(--ink)" font-family="IBM Plex Mono, monospace" font-size="9" font-weight="500">FK</text>
                     </svg>
                     <h3>Diagram LRS</h3>
                     <p>Tabel akhir lengkap dengan penanda PK/FK, notasi garis crow's foot, pembuat relasi lewat dropdown, serta impor dan ekspor CSV, .db, dan PNG.</p>

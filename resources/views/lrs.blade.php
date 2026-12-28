@@ -316,6 +316,8 @@ rel kategori.id 1:0M produk.kategori_id`;
 
     let drag = null;
     svg.onpointerdown = e => {
+        e.preventDefault();
+        window.getSelection?.()?.removeAllRanges();
         const n = e.target.closest('.t')?.dataset.n,
             o = n ? pos[n] : view;
         drag = {

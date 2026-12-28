@@ -1064,46 +1064,68 @@ window.ERD2LRSLayout = (function() {
             return a.spanX - b.spanX || Math.abs(a.ya - a.yb) - Math.abs(b.ya - b.yb) || a.i - b.i;
         });
 
+        const markExtent = card => ({
+            '1': 20,
+            '01': 46,
+            'M': 24,
+            '1M': 25,
+            '0M': 44
+        }[String(card || '').toUpperCase()] || 25);
+
         const reg = { h: [], v: [] };
         const results = new Array(rels.length);
         const markBoxes = [];
 
+        // Pre-compute exit/entry stubs and reserve them in reg.h so earlier routes never cut along a later edge's stub.
         order.forEach(s => {
-            const { r, i, A, B, d1, d2, y1, y2 } = s;
-            const x1 = d1 > 0 ? A.x + A.w : A.x;
-            const x2 = d2 > 0 ? B.x + B.w : B.x;
+            const { r, A, B, d1, d2, y1, y2 } = s;
+            s.x1 = d1 > 0 ? A.x + A.w : A.x;
+            s.x2 = d2 > 0 ? B.x + B.w : B.x;
+            s.ext1 = markExtent(r.s);
+            s.ext2 = markExtent(r.e);
+            s.baseStub1 = Math.max(LRS_STUB, s.ext1 + 8 + LABEL_W + 8);
+            s.baseStub2 = Math.max(LRS_STUB, s.ext2 + 8 + LABEL_W + 8);
+            if (r.a !== r.b) {
+                s.sx = s.x1 + d1 * (s.baseStub1 + (s.p1cnt > 1 ? s.p1idx * LANE_GAP : 0));
+                s.tx = s.x2 + d2 * (s.baseStub2 + (s.p2cnt > 1 ? s.p2idx * LANE_GAP : 0));
+                reg.h.push({ c: y1, a: Math.min(s.x1, s.sx), b: Math.max(s.x1, s.sx), id: s.i, stub: true });
+                reg.h.push({ c: y2, a: Math.min(s.x2, s.tx), b: Math.max(s.x2, s.tx), id: s.i, stub: true });
+            }
+        });
+
+        order.forEach(s => {
+            const { r, i, d1, d2, y1, y2, x1, x2, ext1, ext2, baseStub1, baseStub2 } = s;
             let pts;
 
             if (r.a === r.b) {
                 // Dedicated clean self-loop outside the right/left side; shorter vertical span stays inside so loops nest with 0 crossings.
-                const sx = x1 + d1 * LRS_STUB;
+                const baseSelf = Math.max(baseStub1, baseStub2);
+                const sx = x1 + d1 * baseSelf;
                 const loopX = findFreeTrack(sx + d1 * (18 + (s.selfRank || 0) * (LANE_GAP + 4)), Math.min(y1, y2) - 8, Math.max(y1, y2) + 8, reg.v, obstacles, true, 8, LANE_GAP + 4);
                 pts = simplifyPoints([[x1, y1], [loopX, y1], [loopX, y2], [x2, y2]]);
             } else {
-                const stub1 = LRS_STUB + (s.p1cnt > 1 ? s.p1idx * LANE_GAP : 0);
-                const stub2 = LRS_STUB + (s.p2cnt > 1 ? s.p2idx * LANE_GAP : 0);
-                const sx = x1 + d1 * stub1;
-                const tx = x2 + d2 * stub2;
-                pts = routeOrthogonal([x1, y1], sx, y1, tx, y2, [x2, y2], obstacles, reg, i, null, { pad: 8, laneGap: LANE_GAP });
+                // Remove this edge's own pre-reserved stubs before routing it.
+                reg.h = reg.h.filter(seg => !(seg.stub && seg.id === i));
+                pts = routeOrthogonal([x1, y1], s.sx, y1, s.tx, y2, [x2, y2], obstacles, reg, i, null, { pad: 8, laneGap: LANE_GAP });
             }
 
             registerPolyline(pts, reg, i);
-            const mkBox = (px, py, d) => ({ x: d > 0 ? px : px - 48, y: py - 12, w: 48, h: 24 });
-            markBoxes.push(mkBox(x1, y1, d1), mkBox(x2, y2, d2));
-            results[i] = { pts, d1, d2, p1: [x1, y1], p2: [x2, y2] };
+            const mkBox = (px, py, d, ext) => ({ x: d > 0 ? px : px - ext, y: py - 12, w: ext, h: 24 });
+            markBoxes.push(mkBox(x1, y1, d1, ext1), mkBox(x2, y2, d2, ext2));
+            results[i] = { pts, d1, d2, p1: [x1, y1], p2: [x2, y2], ext1, ext2 };
         });
 
-        // Place labels AFTER all routes & crow's foot marks are known so every label keeps strict clearance.
+        // Place labels AFTER all routes & crow's foot marks are known.
+        // Label sits ~8px past the outer edge of its own symbol and ~6px above/below its line.
         const allSegs = collectSegments(results.map(rt => rt.pts));
         const labelObstacles = obstacles.concat(markBoxes);
         const labelBoxes = [];
-        const makeLRSLabelCandidates = (px, py, d, card) => {
+        const makeLRSLabelCandidates = (px, py, d, card, ext) => {
             const text = isMany(card) ? 'M' : '1';
             const w = LABEL_W, h = LABEL_H;
             const out = [];
-            // Edge-based symmetric offsets: identical calculation for "1" and "M", left and right.
-            const xGaps = [56, 72, 88, 12, 32, 108, 128];
-            const yGaps = [9, 21, 33, 45, 57, 69];
+            const xGaps = [ext + 8, ext + 16, ext + 26, ext + 38, ext + 52, ext + 68];
+            const yGaps = [6, 12, 18, 26, 36, 48];
             yGaps.forEach(gy => {
                 xGaps.forEach(gx => {
                     const x = px + d * (gx + w / 2);
@@ -1111,12 +1133,22 @@ window.ERD2LRSLayout = (function() {
                     out.push({ x, y: py + gy + h, w, h, text });   // below line: top edge at py + gy
                 });
             });
+            // Fallback directly above/below the symbol if congested immediately past the symbol.
+            const fallbackX = [8, Math.max(8, ext - w)];
+            const fallbackY = [18, 26, 36, 48];
+            fallbackY.forEach(gy => {
+                fallbackX.forEach(gx => {
+                    const x = px + d * (gx + w / 2);
+                    out.push({ x, y: py - gy, w, h, text });
+                    out.push({ x, y: py + gy + h, w, h, text });
+                });
+            });
             return out;
         };
         order.forEach(s => {
             const rt = results[s.i];
-            rt.l1 = placeLabel(makeLRSLabelCandidates(rt.p1[0], rt.p1[1], rt.d1, s.r.s), labelBoxes, labelObstacles, allSegs, { obs: 9, seg: 7, lbl: 9 });
-            rt.l2 = placeLabel(makeLRSLabelCandidates(rt.p2[0], rt.p2[1], rt.d2, s.r.e), labelBoxes, labelObstacles, allSegs, { obs: 9, seg: 7, lbl: 9 });
+            rt.l1 = placeLabel(makeLRSLabelCandidates(rt.p1[0], rt.p1[1], rt.d1, s.r.s, rt.ext1), labelBoxes, labelObstacles, allSegs, { obs: 8, seg: 6, lbl: 8 });
+            rt.l2 = placeLabel(makeLRSLabelCandidates(rt.p2[0], rt.p2[1], rt.d2, s.r.e, rt.ext2), labelBoxes, labelObstacles, allSegs, { obs: 8, seg: 6, lbl: 8 });
         });
 
         // Add arc hops on vertical segments crossing horizontal segments.

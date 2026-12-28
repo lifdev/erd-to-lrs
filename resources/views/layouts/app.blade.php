@@ -40,6 +40,7 @@
             --accent-soft: #dbeafe;
             --accent-ink: #1e3a8a;
             --on-accent: #ffffff;
+            --box-stroke: #64748b;
             --danger: #b91c1c;
             --danger-soft: #fef2f2;
             --danger-border: #fca5a5;
@@ -71,6 +72,7 @@
             --accent-soft: #172554;
             --accent-ink: #bfdbfe;
             --on-accent: #ffffff;
+            --box-stroke: #94a3b8;
             --danger: #fca5a5;
             --danger-soft: #2a1215;
             --danger-border: #7f1d1d;
@@ -725,6 +727,8 @@
             background-color: var(--canvas-bg);
             background-image: radial-gradient(var(--canvas-dot) 1.1px, transparent 1.1px);
             background-size: 20px 20px;
+            user-select: none;
+            -webkit-user-select: none;
         }
 
         .stage svg {
@@ -734,6 +738,8 @@
             width: 100%;
             height: 100%;
             touch-action: none;
+            user-select: none;
+            -webkit-user-select: none;
             cursor: grab;
             font: 16px Arial, Helvetica, sans-serif;
         }
@@ -766,14 +772,10 @@
 
         .stage svg .box {
             fill: none;
-            stroke: #64748b;
+            stroke: var(--box-stroke);
             stroke-width: 1.75;
             stroke-dasharray: 8 6;
             pointer-events: none;
-        }
-
-        :root[data-theme="dark"] .stage svg .box {
-            stroke: #94a3b8;
         }
 
         .stage svg .t {
